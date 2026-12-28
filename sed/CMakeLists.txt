@@ -1,0 +1,7 @@
+prepare_source(sed https://git.savannah.gnu.org/git/sed.git a179e7a8addabe81470b2da9d5d276e14ceeae13 sed/sed.c)
+set(dir "${CMAKE_CURRENT_BINARY_DIR}")
+file(GLOB inputs CONFIGURE_DEPENDS upstream/sed/*.c upstream/sed/*.h)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS prepare.py ${inputs})
+execute_process(COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/prepare.py" "${dir}" COMMAND_ERROR_IS_FATAL ANY)
+gnu_tool(sed "${dir}/sed.c" "${dir}/compile.c" "${dir}/execute.c" "${dir}/debug.c" "${dir}/utils.c" src/regexp.c ../gnulib/src/pipes.c ../gnulib/src/posix.c)
+target_include_directories(gnu_sed PRIVATE include "${dir}")

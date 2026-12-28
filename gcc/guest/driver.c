@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-or-later
+// Native C driver. cc1 generates AMD64 assembly, TCC assembles and links EDOS.
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static int run(char **args) {
+  pid_t child = fork();
+  if (!child) {
+    execv(args[0], args);
+    perror(args[0]);
+    _exit(127);
+  }
+  int status;
+  if (child < 0) {
+    perror("gcc: fork");
+    return 1;
+  }
+  while (waitpid(child, &status, 0) < 0)
+    if (errno != EINTR) {
+      perror("gcc: waitpid");
+      return 1;
+    }
+  return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
+// Translate PE assembly metadata to TCC's ELF object syntax.
+static int convert(const char *src, const char *dest) {
+  FILE *in = fopen(src, "r"), *out = fopen(dest, "w");
+  if (!in || !out) {
+    perror("gcc: assembly");
+    if (in)
+      fclose(in);
+    if (out)
+      fclose(out);
+    return 1;
+  }
+  char *line = NULL;
+  size_t cap = 0;
+  while (getline(&line, &cap, in) >= 0) {
+    char *s = line + strspn(line, " \t");
+    if (!strncmp(s, ".def\t", 5) || !strncmp(s, ".file\t", 6) ||
+        !strncmp(s, ".ident\t", 7))
+      continue;
+    if (!strcmp(s, "call\t__main\n"))
+      continue; // MinGW constructors
+    // GCC's PE backend emits uninitialized locals as .lcomm name,size,align.
+    if (!strncmp(s, ".lcomm ", 7) || !strncmp(s, ".lcomm\t", 7)) {
+      char label[512];
+      unsigned size, align = 1;
+      if (sscanf(s + 7, " %511[^,],%u,%u", label, &size, &align) < 2 ||
+          !align || (align & (align - 1))) {
+        fprintf(stderr, "gcc: invalid common symbol: %s", s);
+        free(line);
+        fclose(in);
+        fclose(out);
+        return 1;
+      }
+      fprintf(
+          out,
+          ".pushsection .bss,\"aw\"\n.align %u\n%s:\n.space %u\n.popsection\n",
+          align, label, size);
+      continue;
+    }
+    if (!strcmp(s, "main:\n"))
+      fputs(".type main,@function\n", out);
+    fputs(line, out);
+  }
+  int failed = ferror(in) || ferror(out);
+  free(line);
+  fclose(in);
+  return fclose(out) != 0 || failed;
+}
+
+static char raw[80], assembly[80];
+static void cleanup(void) {
+  if (*raw)
+    unlink(raw);
+  if (*assembly)
+    unlink(assembly);
+}
+static void temp(char *path, const char *suffix) {
+  char buf[80];
+  snprintf(buf, sizeof buf, "/tmp/gcc%d.%s", getpid(), suffix);
+  int fd = open(buf, O_CREAT | O_EXCL | O_WRONLY, 0600);
+  if (fd < 0) {
+    perror(buf);
+    exit(1);
+  }
+  close(fd);
+  strcpy(path, buf);
+}
+int main(int argc, char **argv) {
+  char *cc[300] = {"/bin/cc1.exe",
+                   "-quiet",
+                   "-ffreestanding",
+                   "-fno-stack-protector",
+                   "-fno-asynchronous-unwind-tables",
+                   "-fno-unwind-tables",
+                   "-fno-ident",
+                   "-mno-stack-arg-probe",
+                   "-mno-red-zone",
+                   "-mlong-double-64",
+                   "-mcmodel=small",
+                   "-fshort-wchar",
+                   "-nostdinc",
+                   "-U_WIN32",
+                   "-U_WIN64",
+                   "-U__MINGW32__",
+                   "-U__MINGW64__",
+                   "-D__EDOS__=1",
+                   "-D__EFI64DOS__=1",
+                   "-isystem",
+                   "/usr/include"};
+  char *link[256] = {"/bin/tcc.exe"};
+  int n = 0, m = 1, pre = 0, asmout = 0, obj = 0, shared = 0;
+  char *source = NULL, *output = NULL;
+  while (cc[n])
+    n++;
+  if (argc > 220) {
+    fputs("gcc: too many arguments\n", stderr);
+    return 1;
+  }
+  for (int i = 1; i < argc; i++) {
+    char *a = argv[i];
+    if (!strcmp(a, "--version")) {
+      puts("gcc (EFI64-DOS) " GCC_VERSION);
+      return 0;
+    }
+    if (!strcmp(a, "-dumpversion")) {
+      puts(GCC_VERSION);
+      return 0;
+    }
+    if (!strcmp(a, "-o")) {
+      if (++i == argc)
+        goto usage;
+      output = argv[i];
+    } else if (!strcmp(a, "-S"))
+      asmout = 1;
+    else if (!strcmp(a, "-E")) {
+      pre = 1;
+      cc[n++] = a;
+    } else if (!strcmp(a, "-c")) {
+      obj = 1;
+      link[m++] = a;
+    } else if (!strcmp(a, "-shared")) {
+      shared = 1;
+      link[m++] = a;
+    } else if (!strcmp(a, "-L") || !strcmp(a, "-l")) {
+      if (++i == argc)
+        goto usage;
+      link[m++] = a;
+      link[m++] = argv[i];
+    } else if (!strncmp(a, "-l", 2) || !strncmp(a, "-L", 2) ||
+               !strcmp(a, "-static") || !strcmp(a, "-nostdlib"))
+      link[m++] = a;
+    else if (!strcmp(a, "-D") || !strcmp(a, "-I") || !strcmp(a, "-U") ||
+             !strcmp(a, "-isystem") || !strcmp(a, "-include")) {
+      if (++i == argc)
+        goto usage;
+      cc[n++] = a;
+      cc[n++] = argv[i];
+    } else if (*a == '-')
+      cc[n++] = a;
+    else if (strrchr(a, '.') && !strcasecmp(strrchr(a, '.'), ".c")) {
+      if (source) {
+        fputs("gcc: compile each C file separately with -c\n", stderr);
+        return 1;
+      }
+      source = a;
+      link[m++] = assembly;
+    } else
+      link[m++] = a;
+  }
+  if ((!source && (m == 1 || obj || asmout || pre)) || (pre + obj + asmout > 1))
+    goto usage;
+  char name[512];
+  if (!output && (obj || asmout)) {
+    const char *base = strrchr(source, '/');
+    if (snprintf(name, sizeof name, "%s", base ? base + 1 : source) >=
+        (int)sizeof name)
+      goto usage;
+    name[strlen(name) - 1] = obj ? 'o' : 's';
+    output = name;
+  }
+  if (source) {
+    atexit(cleanup);
+    if (!pre) {
+      temp(raw, "raw");
+      if (!asmout)
+        temp(assembly, "s");
+    }
+    cc[n++] = source;
+    if (output || !pre) {
+      cc[n++] = "-o";
+      cc[n++] = pre ? output : raw;
+    }
+    int status = run(cc);
+    if (status || pre)
+      return status;
+    if (asmout)
+      return convert(raw, output);
+    if (convert(raw, assembly))
+      return 1;
+  }
+  link[m++] = "-o";
+  link[m++] = output ? output : shared ? "a.dynll" : "a.exe";
+  return run(link);
+usage:
+  fputs("gcc [-E|-S|-c|-shared] [options] file.c [objects] [-o output]\n",
+        stderr);
+  return 1;
+}

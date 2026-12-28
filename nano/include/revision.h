@@ -1,0 +1,1 @@
+/* The pinned nano release uses VERSION from config.h. */

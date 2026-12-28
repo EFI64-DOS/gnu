@@ -1,0 +1,15 @@
+prepare_source(gnulib coreutils/gnulib e14ea59a90f2170ac3aa2df14e65a27f16835130 lib/safe-read.c)
+add_library(gnu_port STATIC src/passwd.c upstream/lib/safe-read.c upstream/lib/safe-write.c
+    upstream/lib/full-write.c upstream/lib/full-read.c upstream/lib/basename-lgpl.c
+    upstream/lib/dirname-lgpl.c upstream/lib/stripslash.c)
+target_include_directories(gnu_port PUBLIC include upstream/lib)
+target_link_libraries(gnu_port PUBLIC EFI64DOS::runtime)
+target_compile_options(gnu_port PRIVATE -Os -U_MSC_VER)
+foreach(module basename modechange)
+    set(file "upstream/lib/${module}.c")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
+    file(READ "${file}" body)
+    string(REPLACE "#include \"xalloc.h\"" "#include <alloc.h>" body "${body}")
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${module}.c" CONTENT "${body}")
+    target_sources(gnu_port PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/${module}.c")
+endforeach()

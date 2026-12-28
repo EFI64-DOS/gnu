@@ -1,0 +1,11 @@
+prepare_source(grep https://git.savannah.gnu.org/git/grep.git e187ca53198c7aafb28da64da86d1bd59244c3cc src/grep.c)
+# Use grep's buffer scanner with EDOS line input and musl BRE/ERE matching.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS upstream/src/grep.c)
+file(READ upstream/src/grep.c body)
+string(FIND "${body}" "/* Scan the specified portion" start)
+string(FIND "${body}" "/* Search a given (non-directory)" end)
+math(EXPR size "${end}-${start}")
+string(SUBSTRING "${body}" ${start} ${size} scanner)
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/scanner.inc" CONTENT "${scanner}")
+gnu_tool(grep src/main.c ../gnulib/src/posix.c)
+target_include_directories(gnu_grep PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

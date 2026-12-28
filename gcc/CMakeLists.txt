@@ -1,0 +1,17 @@
+prepare_source(gcc https://gcc.gnu.org/git/gcc.git 68c08a416bea17e418f009d41783c4b4ef2a7e9e configure.ac)
+
+# Optional native EDOS compiler. Reuse GCC's generated machine descriptions
+# from the cross build, recompiling the actual compiler for the guest ABI.
+file(STRINGS upstream/gcc/BASE-VER gcc_version LIMIT_COUNT 1)
+add_executable(GCC.EXE EXCLUDE_FROM_ALL guest/driver.c)
+target_link_libraries(GCC.EXE PRIVATE EFI64DOS::runtime)
+target_compile_definitions(GCC.EXE PRIVATE GCC_VERSION="${gcc_version}")
+add_dependencies(GCC.EXE host-tcc)
+set(guest_dir "${CMAKE_CURRENT_SOURCE_DIR}/guest")
+file(GLOB guest_sources CONFIGURE_DEPENDS "${guest_dir}/*.py" "${guest_dir}/*.cc")
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/CC1.EXE"
+    COMMAND python3 "${guest_dir}/build.py" "${EFI64DOS_GCC_WORK}" "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/native"
+    DEPENDS ${guest_sources} guest/port.c build-cross.py ../gnulib/src/posix.c ../gnulib/src/pipes.c
+        "${EFI64DOS_WORKSPACE}/musl-libc/runtime/syscalls.c" efi64dos_musl
+    USES_TERMINAL VERBATIM)
+add_custom_target(gcc-guest DEPENDS GCC.EXE "${CMAKE_BINARY_DIR}/CC1.EXE" tcc-guest)

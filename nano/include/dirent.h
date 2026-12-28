@@ -1,0 +1,1 @@
+/* Directory browsing is disabled in the tiny build. */

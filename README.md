@@ -1,0 +1,118 @@
+# GNU tools for EFI64-DOS
+
+Place this checkout at `gnu/` beside `system/`. Each port keeps its
+sources, configuration and build rules together. CMake fetches missing
+upstream trees at the commits recorded in the component CMakeLists.txt.
+The ignored upstream trees are never uploaded as part of this repository.
+
+Build from the workspace directory after configuring the combined project.
+
+```sh
+cmake --build cmake-build-debug --target gnu_bash gnu_commands installer-iso -j4
+```
+
+| Directory | Installed programs or role |
+| --- | --- |
+| bash | /bin/sh.exe and /bin/bash.exe |
+| coreutils | [Selected commands](coreutils/commands.txt) and a chmod frontend using Gnulib's mode parser |
+| gnulib | I/O, path and mode modules plus compatibility code shared by the ports |
+| gawk | gawk.exe and awk.exe using MinRX, without persistent memory or MPFR arithmetic |
+| sed | GNU sed with the musl regular expression engine and single-byte locale |
+| grep | GNU grep buffer scanner with a native line reader and musl regex |
+| wget | Freestanding GNU Wget HTTPS subset using the TLS service |
+| nano | Optional editor using PDCursesMod |
+| gcc, gmp, mpfr, mpc, isl | Optional host cross compiler, native guest C compiler and build dependencies |
+
+Bash accepts exact names before trying the .exe suffix. Use `chmod +x file`
+on EFS to grant execute permission. A script can begin with `#!/bin/bash`
+or `#!/bin/awk -f`. The optional argument after the interpreter is a
+single word as far as the loader is concerned.
+
+The grep subset accepts one pattern, BRE or ERE, fixed strings, line numbers,
+counts, recursion, inversion and match limits. It processes text one line at
+a time. GNU sed uses POSIX BRE/ERE semantics. GNU-specific regex extensions,
+embedded NUL matching and multibyte transformations are outside this port.
+The EDOS process, storage and basic file commands live in system/utils/tools.
+
+## Optional GCC toolchain
+
+The SDK installs `bin/edos-gcc` and `lib/cmake/efi64dos/efi64dos-gcc.cmake`.
+These use an x86_64-w64-mingw32 GCC C frontend and assembler to generate
+AMD64 COFF, then link with edos-tcc and the EDOS musl runtime. No MinGW
+runtime or Windows import library is linked. The optional native port below can run alongside TinyCC on the guest.
+
+A prebuilt cross compiler on PATH works. To build from the pinned trees,
+enable the optional target when configuring the combined build. Use a
+fresh work directory without spaces. Install Autoconf, Automake, GNU
+libtool, GNU m4, Bison, Flex and x86_64-w64-mingw32 binutils on the host.
+On macOS include Homebrew's m4 and bison bin directories on PATH and
+set ACLOCAL_PATH to the GNU libtool share/aclocal directory.
+
+```sh
+cmake -S system -B cmake-build-debug -DEFI64DOS_BUILD_GCC=ON \
+  -DEFI64DOS_GCC_WORK=/private/tmp/efi64dos-cross
+cmake --build cmake-build-debug --target gnu-cross-gcc
+export PATH="/private/tmp/efi64dos-cross/install/bin:$PATH"
+```
+
+The compiler build uses separate build trees. Start with a new work directory
+when changing the source revisions. To build only the host arithmetic libraries,
+run `python3 gnu/gcc/build-cross.py /private/tmp/efi64dos-cross --libraries-only`.
+
+## GCC inside EFI64-DOS
+
+With the same CMake options and prerequisites as above, build the native
+C compiler and a larger developer disk. The port uses Clang, libc++ headers,
+llvm-ar and lld-link. Set LLVM_ROOT to the LLVM prefix if it differs from
+`/opt/homebrew/opt/llvm`. The port was built with LLVM 23 on Apple Silicon.
+Use GCC_GUEST_JOBS to change the eight parallel compiler jobs.
+
+```sh
+cmake --build cmake-build-debug --target gcc-bootdisk -j4
+qemu-system-x86_64 -m 512 -drive file=cmake-build-debug/efi64dos-gcc.img,format=raw,if=ide,snapshot=on
+```
+
+The `gcc-guest` target builds just the three programs. To use an existing
+installation, copy `GCC.EXE`, `CC1.EXE` and the matching `TCC.EXE` from
+the build directory into `/bin` and make them executable. Keep the SDK
+license file in `/usr/share`. CC1 needs about 35 MiB on disk, so the new
+disk uses a 96 MiB EFS partition. The standard ISO stays unchanged in size.
+
+The build reuses machine descriptions and generated source lists from
+the pinned cross build. It compiles GCC's C frontend, x86 backend, libcpp,
+GMP, MPFR and MPC for the EDOS ABI. The host toolchain runs during the
+build only. GCC.EXE runs CC1.EXE inside the guest, translates assembly
+directives and invokes TinyCC's assembler and EDOS linker. There are no
+host callbacks. ISL and Graphite optimizations are disabled in the guest.
+Reconfigure with fresh cross and guest build directories when changing
+GCC revisions or the host LLVM installation.
+
+Inside EFI64-DOS, run these commands from the disk root.
+
+```sh
+gcc --version
+gcc -O2 -c DEMO.C -o demo.o
+gcc demo.o -o demo.exe
+./demo.exe
+```
+
+For small programs use `gcc file.c -o file.exe`. Compile one C translation
+unit per invocation. The driver also supports preprocessing with `-E` and
+assembly output with `-S`. SDK headers are embedded as a fallback for
+missing files in /usr/include. The driver uses /tmp for intermediate
+assembly and removes it on normal exit. Its assembler accepts a subset
+of GAS, and the guest has no complete libgcc, C++ frontend, LTO or plugin
+support. Large translation units can exceed CC1's 24 MiB allocation arena.
+
+## Licensing
+
+See [LICENSE](LICENSE) for original port contributions. The SDK toolchain
+file and host edos-gcc driver are MIT licensed. The guest driver uses
+the project's dual GPL terms. Upstream code, generated source and
+derived material retain their own notices. Bash, Coreutils, grep, sed, Awk,
+nano and Wget use GPL-3.0-or-later for the combined programs. See upstream
+COPYING files and the individual Gnulib and Awk support files.
+The optional guest CC1 includes GPLv3-or-later GCC code, arithmetic
+libraries, libc++ header implementations, zlib and the EDOS runtime.
+Keep the upstream notices and corresponding source with any distribution.
+The host cross compiler remains separate.

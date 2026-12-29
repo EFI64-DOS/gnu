@@ -23,9 +23,10 @@ int edos_command(WORD_LIST *args) {
         }
         used += n;
     }
-    if ((intptr_t)efi64dos_syscall(SYS_SHELL_COMMAND,(uintptr_t)line,0,0)<0) {
+    intptr_t status = (intptr_t)efi64dos_syscall(SYS_SHELL_COMMAND,(uintptr_t)line,0,0);
+    if (status < 0) {
         builtin_error("system command failed or unavailable");
         return EXECUTION_FAILURE;
     }
-    return EXECUTION_SUCCESS;
+    return !strcmp(name,"dos") ? (int)status : EXECUTION_SUCCESS;
 }

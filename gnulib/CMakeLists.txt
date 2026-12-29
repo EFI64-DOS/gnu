@@ -3,7 +3,7 @@ add_library(gnu_port STATIC src/passwd.c upstream/lib/safe-read.c upstream/lib/s
     upstream/lib/full-write.c upstream/lib/full-read.c upstream/lib/basename-lgpl.c
     upstream/lib/dirname-lgpl.c upstream/lib/stripslash.c)
 target_include_directories(gnu_port PUBLIC include upstream/lib)
-target_link_libraries(gnu_port PUBLIC EFI64DOS::runtime)
+target_link_libraries(gnu_port PUBLIC edos_command_runtime)
 target_compile_options(gnu_port PRIVATE -Os -U_MSC_VER)
 foreach(module basename modechange)
     set(file "upstream/lib/${module}.c")

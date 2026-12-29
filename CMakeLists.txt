@@ -15,6 +15,8 @@ add_subdirectory(gawk)
 add_subdirectory(sed)
 add_subdirectory(grep)
 add_subdirectory(wget)
+add_subdirectory(paxutils)
+add_subdirectory(tar)
 
 option(EFI64DOS_BUILD_GCC "Enable optional source-built GCC cross compiler" OFF)
 if(EFI64DOS_BUILD_GCC)

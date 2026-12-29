@@ -20,6 +20,8 @@ cmake --build cmake-build-debug --target gnu_bash gnu_commands installer-iso -j4
 | sed | GNU sed with the musl regular expression engine and single-byte locale |
 | grep | GNU grep buffer scanner with a native line reader and musl regex |
 | wget | Freestanding GNU Wget HTTPS subset using the TLS service |
+| [tar](tar/README.md) | GNU tar subset with GNU and ustar output and gzip support |
+| [paxutils](paxutils/README.md) | pax.exe, cpio.exe and the shared libpax1.dynll archive engine |
 | nano | Optional editor using PDCursesMod |
 | gcc, gmp, mpfr, mpc, isl | Optional host cross compiler, native guest C compiler and build dependencies |
 

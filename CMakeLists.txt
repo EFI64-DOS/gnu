@@ -26,3 +26,8 @@ if(EFI64DOS_BUILD_GCC)
         COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/gcc/build-cross.py" "${EFI64DOS_GCC_WORK}"
         USES_TERMINAL VERBATIM)
 endif()
+
+option(EFI64DOS_BUILD_BINUTILS "Build optional GNU COFF tools with EDOS ld output" OFF)
+if(EFI64DOS_BUILD_BINUTILS)
+    add_subdirectory(binutils)
+endif()

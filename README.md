@@ -116,3 +116,55 @@ The optional guest CC1 includes GPLv3-or-later GCC code, arithmetic
 libraries, libc++ header implementations, zlib and the EDOS runtime.
 Keep the upstream notices and corresponding source with any distribution.
 The host cross compiler remains separate.
+
+## GNU binutils for EFI64-DOS
+
+The optional port builds GNU as, ld, ar, ranlib, nm, objdump, objcopy, strip,
+size and strings for the host and the guest. It uses the pinned
+`binutils/upstream` tree and generates the ld changes in the build directory.
+Upstream binutils retains its own licenses, including GPLv3 or later.
+
+On Apple Silicon, use GNU make, Bison, Flex, Python 3.9+, Homebrew LLVM and
+lld-link. From the workspace root, configure the combined build with a
+dedicated absolute work directory without spaces. Use a new directory when
+changing the upstream revision or host toolchain.
+
+```sh
+work=$(mktemp -d /private/tmp/edos-binutils.XXXXXXXX)
+cmake -S system -B cmake-build-debug -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/system/x86_64-efi-toolchain.cmake" \
+  -DCMAKE_BUILD_TYPE=Debug -DEFI64DOS_BUILD_BINUTILS=ON \
+  -DEFI64DOS_BINUTILS_WORK="$work"
+cmake --build cmake-build-debug --target binutils-host binutils-guest -j4
+export PATH="$work/tools/bin:$PATH"
+```
+
+The host tools use the `x86_64-efi64dos-` prefix. The updated SDK's
+`edos-gcc -fuse-ld=bfd hello.c -o hello.exe` selects this linker via PATH
+or `EFI64DOS_LD`. The host GCC still uses its configured COFF assembler.
+For standalone assembly with an exported `_start` symbol, use
+
+```sh
+x86_64-efi64dos-as -o hello.o hello.s
+x86_64-efi64dos-ld -o hello.exe hello.o
+```
+
+With the GCC options above enabled as well, rebuilding `gcc-bootdisk`
+includes the ten guest programs in `/bin` and `libedoscrt.a` in
+`/usr/lib64`. The files are also available under `$work/guest`.
+Inside EFI64-DOS, the following commands use guest GNU as and ld.
+
+```sh
+gcc -fuse-ld=bfd DEMO.C -o /bin/hello.exe
+hello.exe
+```
+
+GNU as and partial links (`ld -r`) produce AMD64 COFF. Use the inspection
+and archive tools on these objects before final linking. GNU ld uses its
+i386pep backend for layout and symbol resolution, then converts the linked
+image in-process to static EDOS v1 with a page-aligned RX/RW split and
+64-bit base relocations. The default entry is `_start`, overridable with
+`-e`. Windows imports, PE TLS, stripped base relocations and unsupported
+relocation types are rejected. Guest memory limits apply to the linker
+and its temporary image. Guest file timestamp preservation is unavailable.
+The default GCC path still uses TinyCC and supports `.dynll` libraries.

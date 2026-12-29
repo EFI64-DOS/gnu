@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-or-later
-// Native C driver. cc1 generates AMD64 assembly, TCC assembles and links EDOS.
+// Native C driver. cc1 generates AMD64 assembly, TCC or GNU as/ld produce EDOS.
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -119,6 +119,7 @@ int main(int argc, char **argv) {
                    "-isystem",
                    "/usr/include"};
   char *link[256] = {"/bin/tcc.exe"};
+  int bfd = 0, nostdlib = 0;
   int n = 0, m = 1, pre = 0, asmout = 0, obj = 0, shared = 0;
   char *source = NULL, *output = NULL;
   while (cc[n])
@@ -137,6 +138,12 @@ int main(int argc, char **argv) {
       puts(GCC_VERSION);
       return 0;
     }
+    if (!strcmp(a, "-fuse-ld=bfd")) {
+      bfd = 1;
+      continue;
+    }
+    if (!strcmp(a, "-nostdlib"))
+      nostdlib = 1;
     if (!strcmp(a, "-o")) {
       if (++i == argc)
         goto usage;
@@ -180,6 +187,10 @@ int main(int argc, char **argv) {
   }
   if ((!source && (m == 1 || obj || asmout || pre)) || (pre + obj + asmout > 1))
     goto usage;
+  if (bfd && shared) {
+    fputs("gcc: use the default linker for .dynll libraries\n", stderr);
+    return 1;
+  }
   char name[512];
   if (!output && (obj || asmout)) {
     const char *base = strrchr(source, '/');
@@ -194,26 +205,49 @@ int main(int argc, char **argv) {
     if (!pre) {
       temp(raw, "raw");
       if (!asmout)
-        temp(assembly, "s");
+        temp(assembly, bfd ? "o" : "s");
     }
     cc[n++] = source;
     if (output || !pre) {
       cc[n++] = "-o";
-      cc[n++] = pre ? output : raw;
+      cc[n++] = pre || (bfd && asmout) ? output : raw;
     }
     int status = run(cc);
     if (status || pre)
       return status;
-    if (asmout)
+    if (bfd) {
+      if (asmout)
+        return 0;
+      char *as[] = {"/bin/as.exe", "-o", obj ? output : assembly, raw, NULL};
+      status = run(as);
+      if (status || obj)
+        return status;
+    } else if (asmout)
       return convert(raw, output);
-    if (convert(raw, assembly))
+    else if (convert(raw, assembly))
       return 1;
+  }
+  if (bfd) {
+    link[0] = "/bin/ld.exe";
+    int dst = 1;
+    for (int i = 1; i < m; ++i)
+      if (strcmp(link[i], "-nostdlib"))
+        link[dst++] = link[i];
+    m = dst;
+    if (!nostdlib) {
+      link[m++] = "-u";
+      link[m++] = "_start";
+      link[m++] = "--start-group";
+      link[m++] = "/usr/lib64/libedoscrt.a";
+      link[m++] = "/usr/lib64/libefi64dos_musl.a";
+      link[m++] = "--end-group";
+    }
   }
   link[m++] = "-o";
   link[m++] = output ? output : shared ? "a.dynll" : "a.exe";
   return run(link);
 usage:
-  fputs("gcc [-E|-S|-c|-shared] [options] file.c [objects] [-o output]\n",
+  fputs("gcc [-fuse-ld=bfd] [-E|-S|-c|-shared] [options] file.c [objects] [-o output]\n",
         stderr);
   return 1;
 }

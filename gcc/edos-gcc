@@ -21,6 +21,11 @@ flags = [cc, "-ffreestanding", "-fno-stack-protector", "-fno-asynchronous-unwind
          "-U_WIN32", "-U_WIN64", "-U__MINGW32__", "-U__MINGW64__",
          "-D__EDOS__=1", "-D__EFI64DOS__=1", "-isystem", str(sdk / "include")]
 args = sys.argv[1:]
+bfd = "-fuse-ld=bfd" in args
+if bfd:
+    args.remove("-fuse-ld=bfd")
+    if "-shared" in args:
+        sys.exit("edos-gcc: use the default linker for .dynll libraries")
 if any(arg in args for arg in ("-E", "-S", "-c", "--version", "-dumpversion")):
     sys.exit(subprocess.call(flags + args))
 if not args or "--help" in args:
@@ -37,7 +42,9 @@ def argument(option):
         sys.exit(f"edos-gcc: missing argument for {option}")
     return args.pop(0)
 
-link = [sdk / "bin/edos-tcc"]
+link = [os.environ.get("EFI64DOS_LD", "x86_64-efi64dos-ld") if bfd else sdk / "bin/edos-tcc"]
+if bfd and not shutil.which(link[0]):
+    sys.exit("edos-gcc: put the binutils-host tools/bin directory on PATH or set EFI64DOS_LD")
 inputs = []
 output = None
 while args:
@@ -70,4 +77,9 @@ with tempfile.TemporaryDirectory(prefix="edos-gcc-") as tmp:
         inputs.append(compile_c(sdk/"share/efi64dos/syscalls.c","runtime.obj"))
     if "-nostdlib" not in link:
         inputs.append(sdk/"lib/libefi64dos_musl.a")
+    if bfd:
+        if "-nostdlib" in link:
+            link.remove("-nostdlib")
+        else:
+            link.extend(["-u", "_start"])
     run([*link, *inputs, "-o", output or ("a.dynll" if "-shared" in link else "a.exe")])

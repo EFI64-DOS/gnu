@@ -1,7 +1,7 @@
 # GNU nano for EFI64-DOS
 
 This is a source port of GNU nano 9.4 (tiny configuration with built-in help
-and multiple buffers). It uses musl and PDCursesMod. CMake retrieves the
+and multiple buffers). It uses musl and ncurses. CMake retrieves the
 [pinned upstream snapshot](https://github.com/madnight/nano/tree/1f4d391d5964fb50098dc911f2223e833845d8fa)
 into the ignored upstream directory. The adaptation is in include/ and src/.
 

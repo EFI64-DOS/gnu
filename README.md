@@ -22,7 +22,7 @@ cmake --build cmake-build-debug --target gnu_bash gnu_commands installer-iso -j4
 | wget | Freestanding GNU Wget HTTPS subset using the TLS service |
 | [tar](tar/README.md) | GNU tar subset with GNU and ustar output and gzip support |
 | [paxutils](paxutils/README.md) | pax.exe, cpio.exe and the shared libpax1.dynll archive engine |
-| nano | Optional editor using PDCursesMod |
+| nano | Optional editor using ncurses |
 | gcc, gmp, mpfr, mpc, isl | Optional host cross compiler, native guest C compiler and build dependencies |
 
 Bash accepts exact names before trying the .exe suffix. Use `chmod +x file`

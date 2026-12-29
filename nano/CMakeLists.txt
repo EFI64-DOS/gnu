@@ -13,4 +13,4 @@ add_executable(NANO.EXE
 target_include_directories(NANO.EXE PRIVATE include)
 target_compile_definitions(NANO.EXE PRIVATE HAVE_CONFIG_H=1 _DEFAULT_SOURCE=1)
 target_compile_options(NANO.EXE PRIVATE -Os -Wno-braced-scalar-init)
-target_link_libraries(NANO.EXE PRIVATE EFI64DOS::pdcurses)
+target_link_libraries(NANO.EXE PRIVATE EFI64DOS::ncurses)

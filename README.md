@@ -1,12 +1,12 @@
 # Native GCC C compiler for EFI64-DOS
 
-Install using Setup. GCC.EXE invokes CC1.EXE and the matching /bin/TCC.EXE.
+Install using Setup. GCC.EXE invokes CC1.EXE and the matching /bin/TCC.EXE by default. Install GNU binutils through Setup to use -fuse-ld=bfd.
 
 ## Corresponding source and build instructions
 
 Build the gcc-guest target as documented in the GNU README with LLVM 23. The pinned upstream revisions and download URLs are in the component CMakeLists.txt files.
 
-- [gnu](https://github.com/EFI64-DOS/gnu/tree/8a67f637289f7ffbae938f4089b2acf5eb47e6b7)
+- [gnu](https://github.com/EFI64-DOS/gnu/tree/3282e9f13c9b4f2e49684d830ba939c64705a666)
 
 - [musl-libc](https://github.com/EFI64-DOS/musl-libc/tree/87d22d1db0427df4d9f7c06bc457d875c2259ebc)
 

@@ -7,7 +7,7 @@ enum { false, true };
 #define NULL ((void *)0)
 word gate(word op, word a, word b, word c);
 __asm__(".text\n.globl gate\ngate:\nmov %rdx,%r10\nmov %r8,%rdx\nmov %r9,%r8\nmov %rcx,%rax\nsyscall\nret\n");
-enum { OPEN=8, WRITE=10, CLOSE=12, EXIT_GROUP=84, TLS=87 };
+enum { SYS_ERROR=6, OPEN=8, WRITE=10, CLOSE=12, UNLINK=36, EXIT_GROUP=84, TLS=87 };
 static void finish(int status) {
     gate(EXIT_GROUP,status,0,0);
     for (;;) {}

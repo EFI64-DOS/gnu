@@ -10,7 +10,18 @@ Setup installs the freestanding client in /bin/wget.exe.
 Supports a single HTTPS URL with a DNS name on port 443, up to ten HTTPS
 redirects, chunked responses, -q, -O, --spider, --help and --version.
 The OS TLS service validates the server and hostname with the system CA file.
-The request limit is 2047 bytes and the entire response must fit in 8 MiB.
+Each TLS exchange accepts a request of at most 2047 bytes and a response
+of at most 8 MiB including headers. Wget requests the first
+7 MiB immediately. A server that ignores Range can return the whole
+file within the exchange limit. For multi-part downloads, the server
+must return 206 responses with a stable strong ETag and a known total
+length. Wget checks the byte positions, length and ETag before writing
+each part and sends If-Range on subsequent requests.
+
+Use a writable volume with enough free space for the entire file.
+The kernel also caches writes in RAM. A failed transfer removes a newly
+created implicit output file. Explicit -O paths and standard output may
+contain partial data after a later range fails.
 Implicit output uses exclusive creation. Explicit -O opens the file only
 after a successful response. No recursive retrieval, resume, proxy, FTP,
 plain HTTP, authentication, or certificate verification bypass.

@@ -37,5 +37,4 @@ GPL terms. Do not assume the exception covers those objects.
 
 - isl https://repo.or.cz/isl.git at 25b46fc04276dbef3cacea2dae01d3c57f46a5a2
 
-The system build files and SDK are also available in SOURCE.TGZ on the associated EFI64-DOS/system installer release. See COPYING3 and NOTICES.txt for license terms.
 - binutils https://sourceware.org/git/binutils-gdb.git at b489d4e779a04f08cfe00f9cea32d44270195e07

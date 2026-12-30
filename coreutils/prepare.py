@@ -9,6 +9,13 @@ for name in sys.argv[2:]:
     # The GNU system.h umbrella pulls in many platform-specific modules.
     text=re.sub(r'^#include "[^"]+".*$', '', text, flags=re.M)
     text=text.replace('#include <config.h>', '#include "edos.h"')
+    if name=='hostname':
+        text=text.replace('#include "edos.h"', '#include "edos.h"\n#define HAVE_SETHOSTNAME 1')
+        text=text.replace("  char *hostname;", "  char hostname[65];")
+        text=text.replace("hostname = xgethostname ();\n      if (hostname == NULL)",
+                          "if (gethostname (hostname, sizeof hostname) != 0)")
+    if name=='nproc':
+        text=text.replace('#include "edos.h"', '#include "edos.h"\n#include "nproc-edos.h"')
     if name=='cat':
         start=text.index('static int\ncopy_cat (void)')
         end=text.index('#if HAVE_SPLICE',start)

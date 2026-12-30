@@ -28,7 +28,10 @@ char **edos_environment(void) {
         setenv("HOME",pw && *pw->pw_dir ? pw->pw_dir : "/",0);
     }
     setenv("SHELL","/bin/bash.exe",0);
-    setenv("TERM","ansi",0);
+    if (!getenv("TERM")) {
+        setenv("TERM","edos-256color",0);
+        setenv("COLORTERM","truecolor",0);
+    }
     setenv("PS1","\\w \\$ ",0);
     return environ;
 }
@@ -49,21 +52,6 @@ int edos_ungetc(int c) {
     input[--cursor]=c;
     return c;
 }
-long sysconf(int n) {
-    switch (n) {
-    case _SC_CLK_TCK: return CLOCKS_PER_SEC;
-    case _SC_PAGESIZE: return 4096;
-    case _SC_OPEN_MAX: return OS_FD_LIMIT;
-    case _SC_NGROUPS_MAX: return 1;
-    case _SC_NPROCESSORS_ONLN: return 1;
-    default: errno=EINVAL; return -1;
-    }
-}
-int gethostname(char *buf,size_t len) {
-    if(len<10) { errno=ENAMETOOLONG; return -1; }
-    strcpy(buf,"efi64-dos");
-    return 0;
-}
 int setreuid(uid_t r,uid_t e) {
     if (r!=e && r!=(uid_t)-1) {errno=ENOTSUP;return -1;}
     return setuid(e);
@@ -82,7 +70,6 @@ char *strsignal(int sig) {
 imaxdiv_t imaxdiv(intmax_t a,intmax_t b) { return (imaxdiv_t){a/b,a%b}; }
 int putc_unlocked(int c,FILE *f) { return fputc(c,f); }
 int putchar_unlocked(int c) { return putchar(c); }
-int fchmod(int fd,mode_t mode) {errno=ENOTSUP;return -1;}
 static mode_t mask=022;
 mode_t edos_create_mode(void) {return 0666 & ~mask;}
 mode_t umask(mode_t n) {mode_t old=mask;mask=n&0777;return old;}

@@ -15,19 +15,6 @@ void __main(void) {
     (*p)();
 }
 int getpagesize(void) { return 4096; }
-long sysconf(int n) {
-  switch (n) {
-  case _SC_CLK_TCK:
-    return CLOCKS_PER_SEC;
-  case _SC_PAGESIZE:
-    return getpagesize();
-  case _SC_NPROCESSORS_ONLN:
-    return 1;
-  default:
-    errno = EINVAL;
-    return -1;
-  }
-}
 int mkstemps(char *name, int suffix) {
   size_t n = strlen(name);
   if (suffix < 0 || n < (size_t)suffix + 6 ||

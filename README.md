@@ -14,7 +14,7 @@ cmake --build cmake-build-debug --target gnu_bash gnu_commands installer-iso -j4
 | Directory | Installed programs or role |
 | --- | --- |
 | bash | /bin/sh.exe and /bin/bash.exe |
-| coreutils | [Selected commands](coreutils/commands.txt) and a chmod frontend using Gnulib's mode parser |
+| coreutils | [Selected commands](coreutils/commands.txt), including [GNU ls](coreutils/README.md#gnu-ls), and a chmod frontend using Gnulib's mode parser |
 | gnulib | I/O, path and mode modules plus compatibility code shared by the ports |
 | gawk | gawk.exe and awk.exe using MinRX, without persistent memory or MPFR arithmetic |
 | sed | GNU sed with the musl regular expression engine and single-byte locale |

@@ -8,6 +8,7 @@ sleep
 yes
 rmdir
 uname
+hostname
 printenv
 unlink
 pwd
@@ -17,3 +18,5 @@ whoami
 arch
 false
 head
+ls
+nproc

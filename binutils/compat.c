@@ -27,10 +27,6 @@ char *mkdtemp(char *path) {
 }
 
 // Optional preservation operations in smart_rename. No EDOS syscall yet.
-int fchmod(int fd, mode_t mode) {
-  errno = ENOTSUP;
-  return -1;
-}
 int utime(const char *path, const struct utimbuf *times) {
   errno = ENOTSUP;
   return -1;

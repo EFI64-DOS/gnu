@@ -9,9 +9,18 @@ target_compile_definitions(GCC.EXE PRIVATE GCC_VERSION="${gcc_version}")
 add_dependencies(GCC.EXE host-tcc)
 set(guest_dir "${CMAKE_CURRENT_SOURCE_DIR}/guest")
 file(GLOB guest_sources CONFIGURE_DEPENDS "${guest_dir}/*.py" "${guest_dir}/*.cc")
-add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/CC1.EXE"
-    COMMAND python3 "${guest_dir}/build.py" "${EFI64DOS_GCC_WORK}" "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/native"
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/CC1.EXE" "${CMAKE_BINARY_DIR}/CC1PLUS.EXE"
+    COMMAND python3 "${guest_dir}/build.py" "${EFI64DOS_GCC_WORK}" "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/native-cxx"
     DEPENDS ${guest_sources} guest/port.c build-cross.py ../gnulib/src/posix.c ../gnulib/src/pipes.c
         "${EFI64DOS_WORKSPACE}/musl-libc/runtime/syscalls.c" efi64dos_musl
     USES_TERMINAL VERBATIM)
-add_custom_target(gcc-guest DEPENDS GCC.EXE "${CMAKE_BINARY_DIR}/CC1.EXE" tcc-guest)
+set(gcc_files "${CMAKE_BINARY_DIR}/CC1.EXE" "${CMAKE_BINARY_DIR}/CC1PLUS.EXE")
+foreach(alias IN ITEMS CC CPP G++ C++)
+    set(dest "${CMAKE_BINARY_DIR}/${alias}.EXE")
+    add_custom_command(OUTPUT "${dest}"
+        COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:GCC.EXE>" "${dest}"
+        DEPENDS GCC.EXE VERBATIM)
+    list(APPEND gcc_files "${dest}")
+endforeach()
+add_custom_target(gcc-guest DEPENDS GCC.EXE ${gcc_files} tcc-guest)
+set_property(TARGET gcc-guest PROPERTY EDOS_FILES "${gcc_files}")

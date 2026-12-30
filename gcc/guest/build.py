@@ -1,10 +1,10 @@
-"""Recompile the generated GCC C frontend and x86 backend for EDOS."""
+"""Recompile the generated GCC C and C++ frontends and x86 backend for EDOS."""
 from pathlib import Path
 import sys,os,re,subprocess as sp,concurrent.futures as futures,shlex
 for key in ("CPATH","CPLUS_INCLUDE_PATH","C_INCLUDE_PATH"):os.environ.pop(key,None)
 work,build,out=map(lambda s:Path(s).absolute(),sys.argv[1:4])
 sdk=build/'musl-libc/edos'
-if not (work/'gcc-build/gcc/cc1').exists():
+if not (work/'gcc-build/gcc/cc1plus').exists():
     sp.run([sys.executable,Path(__file__).parent.parent/'build-cross.py',work],check=True)
 
 out.mkdir(parents=True,exist_ok=True)
@@ -50,13 +50,14 @@ def compile_one(job):
 def gccjobs():
     for dep in sorted((b/'gcc').rglob('*.Po')):
         rel=dep.parent.parent.relative_to(b/'gcc')/dep.stem
-        if rel.parts[0] in ('build','lto','cp','fortran','go','rust','d','ada','jit','cobol','m2'):continue
+        if rel.parts[0] in ('build','lto','fortran','go','rust','d','ada','jit','cobol','m2'):continue
         line=dep.read_text().replace('\\\n',' ').split()
         if len(line)<2:continue
         p=b/'gcc'/line[1]
         if p.suffix not in ('.cc','.c'):continue
         if rel.name in ('gcc','collect2','gcc-ar','gcc-nm','gcc-ranlib','gcov','gcc-main','ggc-none','host-aarch64-darwin','host-darwin','lto-wrapper','gcov-tool','gcov-dump','gcov-tool-main','gengtype'):continue
         opts=['-DBASEVER="'+(src/'gcc/BASE-VER').read_text().strip()+'"','-DPREFIX="/usr"','-DSTANDARD_EXEC_PREFIX="/usr/libexec/"','-DTARGET_MACHINE="x86_64-w64-mingw32"','-DENABLE_EXTRA_CHECKING=0','-I'+str(src/'zlib'),'-D_LONG_LONG_LIMB' ,'-DIN_GCC','-include',incl/'config.h','-DCROSS_DIRECTORY_STRUCTURE','-DHAVE_CONFIG_H','-DTARGET_NAME="x86_64-w64-mingw32"',*includes(incl,b/'gcc',b/'gcc'/rel.parent,src/'gcc',src/'gcc'/rel.parent,src/'include',src/'libcpp/include',src/'libcody',work/'install/include',src/'libdecnumber',src/'libdecnumber/bid',b/'libdecnumber',src/'libbacktrace')]
+        if rel.name=='module': opts.append('-DHOST_MACHINE="x86_64-efi64dos"')
         if rel.name=='sarif-sink':
             text=p.read_text().replace('const char * const socket_name = getenv (env_var_name);','const char * const socket_name = nullptr;')
             p=out/'sarif-sink.cc'
@@ -65,6 +66,8 @@ def gccjobs():
     for name in ('host-default','config/winnt-c','config/mingw/msformat-c','config/mingw/winnt','config/mingw/winnt-dll','config/mingw/winnt-stubs'):
         yield 'special-'+name.split('/')[-1],src/'gcc'/(name+'.cc'),opts
 jobs=list(gccjobs())
+for obj in (b/'libcody').glob('*.o'):
+    jobs.append(('cody-'+obj.stem,src/'libcody'/(obj.stem+'.cc'),['-DSRCDIR="libcody"',*includes(b/'libcody',src/'libcody',incl)]))
 for name in ('state','nounwind','alloc'):
     jobs.append(('trace-'+name,src/'libbacktrace'/(name+'.c'),includes(b/'libbacktrace',src/'libbacktrace')))
 for name in ('posix','pipes'):
@@ -72,12 +75,12 @@ for name in ('posix','pipes'):
 jobs.extend([('port',here/'port.c',[]),('cxx',here/'cxx.cc',includes(incl))])
 for p in (b/'zlib').glob('libz_a-*.o'):
     jobs.append(('zlib-'+p.stem,src/'zlib'/(p.stem[7:]+'.c'),['-DHAVE_UNISTD_H']))
-jobs.append(('runtime',here.parents[2]/'musl-libc/runtime/syscalls.c',['-DEFI64DOS_HEAP_SIZE=25165824']))
+jobs.append(('runtime',here.parents[2]/'musl-libc/runtime/syscalls.c',['-DEDOS_RUNTIME_LIBRARY','-DEFI64DOS_HEAP_SIZE=PTRDIFF_MAX']))
 from libraries import libs
 jobs+=list(libs(work,src,b,out,incl,put,config,includes,shlex,re))
 from headers import headers
 headers(sdk,out,put)
-stamp=max(p.stat().st_mtime for p in [*here.glob('*.py'),incl/'__config_site',incl/'auto-host.h',out/'libcpp/guest-headers.h'])
+stamp=max(p.stat().st_mtime for p in [Path(__file__),incl/'__config_site',incl/'auto-host.h',out/'libcpp/guest-headers.h'])
 if len(jobs)<1000:raise SystemExit("Incomplete GCC build tree, rebuild gnu-cross-gcc")
 
 print('compiling',len(jobs),flush=True)
@@ -92,7 +95,9 @@ objects=[name+'.obj' for name,_,_ in jobs]
 if len(set(objects))!=len(objects):raise SystemExit('Duplicate GCC object name')
 sp.run([llvm/'bin/llvm-ar','rcs','new.lib',*objects],cwd=out,check=True)
 (out/'new.lib').replace(archive)
-sp.run(['lld-link','/entry:_start','/subsystem:console','/nodefaultlib','/opt:ref',
-        '/out:cc1.pe','/map:cc1.map','port.obj','runtime.obj','gcc-main.obj',
-        'gcc-c-c-lang.obj',archive,build/'libefi64dos_musl.a'],cwd=out,check=True)
-(build/'CC1.EXE').write_bytes(pack_edos((out/'cc1.pe').read_bytes()))
+for frontend,lang,prefix in [('CC1','gcc-c-c-lang','gcc-c-c-'),('CC1PLUS','gcc-cp-cp-lang','gcc-cp-')]:
+    objects=[name+'.obj' for name,_,_ in jobs if name.startswith(prefix) and name!=lang and 'spec' not in name]
+    sp.run(['lld-link','/entry:_start','/subsystem:console','/nodefaultlib','/opt:ref',
+            '/out:'+frontend+'.pe','/map:'+frontend+'.map','port.obj','runtime.obj','gcc-main.obj',
+            lang+'.obj',*objects,archive,build/'libefi64dos_musl.a'],cwd=out,check=True)
+    (build/(frontend+'.EXE')).write_bytes(pack_edos((out/(frontend+'.pe')).read_bytes()))

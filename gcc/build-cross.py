@@ -69,6 +69,8 @@ for name in ("gmp","mpfr","mpc","isl"):
 
 if not args.libraries_only:
     src,build=prepare("gcc")
+    if (build/"Makefile").exists() and "c++" not in (build/"Makefile").read_text().split("enable-languages=")[-1].split()[0]:
+        raise SystemExit("Select a fresh EFI64DOS_GCC_WORK directory for GCC with C++")
     tools=[]
     for tool in ("as","ld"):
         path=shutil.which(f"{target}-{tool}")
@@ -78,7 +80,7 @@ if not args.libraries_only:
     if not (build/"Makefile").exists():
         run(build,src/"configure",f"--prefix={prefix}",f"--target={target}",
             "--without-headers","--disable-bootstrap","--disable-multilib",
-            "--enable-languages=c","--disable-nls","--disable-werror",
+            "--enable-languages=c,c++","--disable-nls","--disable-werror",
             "--disable-lto","--disable-plugin","--disable-libssp",
             *tools,*(f"--with-{n}={prefix}" for n in ("gmp","mpfr","mpc","isl")))
     run(build,make,f"-j{args.jobs}","all-gcc")

@@ -23,7 +23,7 @@ cmake --build cmake-build-debug --target gnu_bash gnu_commands installer-iso -j4
 | [tar](tar/README.md) | GNU tar subset with GNU and ustar output and gzip support |
 | [paxutils](paxutils/README.md) | pax.exe, cpio.exe and the shared libpax1.dynll archive engine |
 | nano | Optional editor using ncurses |
-| gcc, gmp, mpfr, mpc, isl | Optional host cross compiler, native guest C compiler and build dependencies |
+| gcc, gmp, mpfr, mpc, isl | Optional host cross compiler, native guest C and C++ compilers and build dependencies |
 
 Bash accepts exact names before trying the .exe suffix. Use `chmod +x file`
 on EFS to grant execute permission. A script can begin with `#!/bin/bash`
@@ -64,7 +64,7 @@ run `python3 gnu/gcc/build-cross.py /private/tmp/efi64dos-cross --libraries-only
 ## GCC inside EFI64-DOS
 
 With the same CMake options and prerequisites as above, build the native
-C compiler and a larger developer disk. The port uses Clang, libc++ headers,
+C and C++ compilers and a larger developer disk. The port uses Clang, libc++ headers,
 llvm-ar and lld-link. Set LLVM_ROOT to the LLVM prefix if it differs from
 `/opt/homebrew/opt/llvm`. The port was built with LLVM 23 on Apple Silicon.
 Use GCC_GUEST_JOBS to change the eight parallel compiler jobs.
@@ -74,16 +74,16 @@ cmake --build cmake-build-debug --target gcc-bootdisk -j4
 qemu-system-x86_64 -m 512 -drive file=cmake-build-debug/efi64dos-gcc.img,format=raw,if=ide,snapshot=on
 ```
 
-The `gcc-guest` target builds just the three programs. To use an existing
-installation, copy `GCC.EXE`, `CC1.EXE` and the matching `TCC.EXE` from
-the build directory into `/bin` and make them executable. Keep the SDK
-license file in `/usr/share`. CC1 needs about 35 MiB on disk, so the new
-disk uses a 96 MiB EFS partition. The standard ISO stays unchanged in size.
+Use a fresh `EFI64DOS_GCC_WORK` after a C-only build. The `gcc-guest` target
+builds both frontends and their command drivers. Setup installs `gcc`, `cc`,
+`cpp`, `g++`, `c++`, `cc1` and `cc1plus` in `/bin`. Allow 74 MiB for
+the package and retain the matching TinyCC and SDK license on disk.
+The optional compilers stay off the standard installer ISO.
 
 The build reuses machine descriptions and generated source lists from
-the pinned cross build. It compiles GCC's C frontend, x86 backend, libcpp,
+the pinned cross build. It compiles GCC's C and C++ frontends, x86 backend, libcpp,
 GMP, MPFR and MPC for the EDOS ABI. The host toolchain runs during the
-build only. GCC.EXE runs CC1.EXE inside the guest, translates assembly
+build only. GCC.EXE runs CC1.EXE or CC1PLUS.EXE inside the guest, translates assembly
 directives and invokes TinyCC's assembler and EDOS linker. There are no
 host callbacks. ISL and Graphite optimizations are disabled in the guest.
 Reconfigure with fresh cross and guest build directories when changing
@@ -98,13 +98,14 @@ gcc demo.o -o demo.exe
 ./demo.exe
 ```
 
-For small programs use `gcc file.c -o file.exe`. Compile one C translation
+For small programs use `gcc file.c -o file.exe`. Use `g++ hello.cpp -o hello.exe` for C++ or pass `-x c++` to gcc. Compile one translation
 unit per invocation. The driver also supports preprocessing with `-E` and
 assembly output with `-S`. SDK headers are embedded as a fallback for
 missing files in /usr/include. The driver uses /tmp for intermediate
 assembly and removes it on normal exit. Its assembler accepts a subset
-of GAS, and the guest has no complete libgcc, C++ frontend, LTO or plugin
-support. Large translation units can exceed CC1's 24 MiB allocation arena.
+of GAS, and the guest has no complete libgcc, libstdc++, LTO or plugin
+support. Target freestanding C++ with no exceptions, RTTI or dynamic global
+constructors. The frontend heap grows on demand.
 
 ## Licensing
 
@@ -114,7 +115,7 @@ the project's dual GPL terms. Upstream code, generated source and
 derived material retain their own notices. Bash, Coreutils, grep, sed, Awk,
 nano and Wget use GPL-3.0-or-later for the combined programs. See upstream
 COPYING files and the individual Gnulib and Awk support files.
-The optional guest CC1 includes GPLv3-or-later GCC code, arithmetic
+The optional guest CC1 and CC1PLUS include GPLv3-or-later GCC code, arithmetic
 libraries, libc++ header implementations, zlib and the EDOS runtime.
 Keep the upstream notices and corresponding source with any distribution.
 The host cross compiler remains separate.

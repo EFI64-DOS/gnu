@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-or-later
-// Native C driver. cc1 generates AMD64 assembly, TCC or GNU as/ld produce EDOS.
+// Native C/C++ driver. cc1 generates AMD64 assembly, TCC or GNU as/ld produce EDOS.
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -46,7 +46,7 @@ static int convert(const char *src, const char *dest) {
   while (getline(&line, &cap, in) >= 0) {
     char *s = line + strspn(line, " \t");
     if (!strncmp(s, ".def\t", 5) || !strncmp(s, ".file\t", 6) ||
-        !strncmp(s, ".ident\t", 7))
+        !strncmp(s, ".linkonce", 9) || !strncmp(s, ".ident\t", 7))
       continue;
     if (!strcmp(s, "call\t__main\n"))
       continue; // MinGW constructors
@@ -97,6 +97,11 @@ static void temp(char *path, const char *suffix) {
   strcpy(path, buf);
 }
 int main(int argc, char **argv) {
+  const char *program = strrchr(argv[0], '/');
+  program = program ? program + 1 : argv[0];
+  int cpp = !strcasecmp(program,"cpp") || !strcasecmp(program,"cpp.exe");
+  int cxx = !strncasecmp(program,"g++",3) || !strncasecmp(program,"c++",3);
+  int language = -1;
   char *cc[300] = {"/bin/cc1.exe",
                    "-quiet",
                    "-ffreestanding",
@@ -131,12 +136,19 @@ int main(int argc, char **argv) {
   for (int i = 1; i < argc; i++) {
     char *a = argv[i];
     if (!strcmp(a, "--version")) {
-      puts("gcc (EFI64-DOS) " GCC_VERSION);
+      printf("%s (EFI64-DOS) %s\n", cpp ? "cpp" : cxx ? "g++" : "gcc", GCC_VERSION);
       return 0;
     }
     if (!strcmp(a, "-dumpversion")) {
       puts(GCC_VERSION);
       return 0;
+    }
+    if (!strcmp(a,"-x")) {
+      if (++i == argc) goto usage;
+      if (!strcmp(argv[i],"c++")) language = 1;
+      else if (!strcmp(argv[i],"c")) language = 0;
+      else goto usage;
+      continue;
     }
     if (!strcmp(a, "-fuse-ld=bfd")) {
       bfd = 1;
@@ -175,9 +187,13 @@ int main(int argc, char **argv) {
       cc[n++] = argv[i];
     } else if (*a == '-')
       cc[n++] = a;
-    else if (strrchr(a, '.') && !strcasecmp(strrchr(a, '.'), ".c")) {
+    else if (cpp || language >= 0 || (strrchr(a, '.') &&
+             (!strcasecmp(strrchr(a, '.'), ".c") ||
+              !strcasecmp(strrchr(a, '.'), ".cc") ||
+              !strcasecmp(strrchr(a, '.'), ".cxx") ||
+              !strcasecmp(strrchr(a, '.'), ".cpp")))) {
       if (source) {
-        fputs("gcc: compile each C file separately with -c\n", stderr);
+        fputs("gcc: compile each source file separately with -c\n", stderr);
         return 1;
       }
       source = a;
@@ -185,6 +201,7 @@ int main(int argc, char **argv) {
     } else
       link[m++] = a;
   }
+  if (cpp && !pre) { pre = 1; cc[n++] = "-E"; }
   if ((!source && (m == 1 || obj || asmout || pre)) || (pre + obj + asmout > 1))
     goto usage;
   if (bfd && shared) {
@@ -197,10 +214,20 @@ int main(int argc, char **argv) {
     if (snprintf(name, sizeof name, "%s", base ? base + 1 : source) >=
         (int)sizeof name)
       goto usage;
-    name[strlen(name) - 1] = obj ? 'o' : 's';
+    char *ext = strrchr(name, '.');
+    if (!ext || ext == name) goto usage;
+    strcpy(ext, obj ? ".o" : ".s");
     output = name;
   }
   if (source) {
+    const char *ext = strrchr(source, '.');
+    if (language >= 0 ? language : cxx || (!cpp && ext && strcasecmp(ext, ".c"))) {
+      cc[0] = "/bin/cc1plus.exe";
+      cc[2] = "-fno-exceptions";
+      cc[n++] = "-fno-rtti";
+      cc[n++] = "-fno-use-cxa-atexit";
+      cc[n++] = "-fno-threadsafe-statics";
+    }
     atexit(cleanup);
     if (!pre) {
       temp(raw, "raw");
@@ -247,7 +274,7 @@ int main(int argc, char **argv) {
   link[m++] = output ? output : shared ? "a.dynll" : "a.exe";
   return run(link);
 usage:
-  fputs("gcc [-fuse-ld=bfd] [-E|-S|-c|-shared] [options] file.c [objects] [-o output]\n",
+  fputs("gcc|g++ [-fuse-ld=bfd] [-E|-S|-c|-shared] [options] source [objects] [-o output]\n",
         stderr);
   return 1;
 }

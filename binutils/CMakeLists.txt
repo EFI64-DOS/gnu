@@ -14,7 +14,7 @@ add_custom_target(binutils-host DEPENDS "${work}/host.stamp")
 add_custom_command(OUTPUT ${artifacts}
     COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/guest.py" "${work}" "${CMAKE_BINARY_DIR}"
     DEPENDS "${work}/host.stamp" guest.py compat.c ../gcc/guest/port.c ../gcc/guest/pack.py
-        ../gnulib/src/posix.c ../gnulib/src/pipes.c
+        ../gnulib/src/posix.c ../gnulib/src/directory.inc ../gnulib/src/pipes.c
         "${EFI64DOS_WORKSPACE}/musl-libc/runtime/syscalls.c" efi64dos_musl
     USES_TERMINAL VERBATIM)
 add_custom_target(binutils-guest DEPENDS ${artifacts})

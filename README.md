@@ -76,38 +76,72 @@ cmake --build cmake-build-debug --target gcc-bootdisk -j4
 qemu-system-x86_64 -m 512 -drive file=cmake-build-debug/efi64dos-gcc.img,format=raw,if=ide,snapshot=on
 ```
 
-Use a fresh `EFI64DOS_GCC_WORK` after a C-only build. The `gcc-guest` target
-builds both frontends and their command drivers. Setup installs `gcc`, `cc`,
-`cpp`, `g++`, `c++`, `cc1` and `cc1plus` in `/bin`. Allow 74 MiB for
-the package and retain the matching TinyCC and SDK license on disk.
-The optional compilers stay off the standard installer ISO.
+Use a fresh `EFI64DOS_GCC_WORK` after a C-only build. Enabling GCC also
+builds GNU binutils. Both work paths must be free of spaces. By default
+binutils uses a subdirectory of the GCC work path. GCC and binutils are
+optional and stay off the standard installer ISO.
 
-The build reuses machine descriptions and generated source lists from
-the pinned cross build. It compiles GCC's C and C++ frontends, x86 backend, libcpp,
-GMP, MPFR and MPC for the EDOS ABI. The host toolchain runs during the
-build only. GCC.EXE runs CC1.EXE or CC1PLUS.EXE inside the guest, translates assembly
-directives and invokes TinyCC's assembler and EDOS linker. There are no
-host callbacks. ISL and Graphite optimizations are disabled in the guest.
-Reconfigure with fresh cross and guest build directories when changing
-GCC revisions or the host LLVM installation.
+The developer disk includes the native GCC and G++ drivers, CC1, CC1PLUS,
+GNU as and ld, the remaining binutils tools, GCC intrinsics and libstdc++
+headers. The driver searches `/usr/include/c++`, its backward compatibility
+directory, `/usr/include` and `/usr/include/gcc` in that order for C++.
+The frontends also embed matching SDK C headers as a fallback.
+The host cross compiler builds the runtime archives during image creation.
+Compiling and linking programs on the disk requires no host service.
 
-Inside EFI64-DOS, run these commands from the disk root.
+To stage a standalone toolchain tree after building `gcc-bootdisk`, run
+the following from the workspace root. Use a fresh output directory.
+
+```sh
+cmake --install cmake-build-debug --component guest-gcc --prefix "$PWD/build/guest-gcc"
+```
+
+The resulting `bin` and `usr` directories mirror the target filesystem.
+The staged runtime includes `libstdc++.a`, `libgcc.a`, `libedoscrt.a` and
+`libefi64dos_musl.a` under `/usr/lib64`. Keep the compiler, headers,
+binutils and runtime from the same build. The released Setup catalog pins
+its own binaries independently of local builds.
+
+Inside EFI64-DOS, try the following in a writable directory.
 
 ```sh
 gcc --version
-gcc -O2 -c DEMO.C -o demo.o
-gcc demo.o -o demo.exe
-./demo.exe
+g++ -print-file-name=libstdc++.a
+cat > hello.cpp <<'CPP'
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+int main() {
+    try { (void)std::vector<int>{1, 2}.at(2); }
+    catch (const std::out_of_range& e) { std::cout << e.what() << std::endl; }
+}
+CPP
+g++ -std=c++17 -O2 hello.cpp -o hello.exe
+./hello.exe
 ```
 
-For small programs use `gcc file.c -o file.exe`. Use `g++ hello.cpp -o hello.exe` for C++ or pass `-x c++` to gcc. Compile one translation
-unit per invocation. The driver also supports preprocessing with `-E` and
-assembly output with `-S`. SDK headers are embedded as a fallback for
-missing files in /usr/include. The driver uses /tmp for intermediate
-assembly and removes it on normal exit. Its assembler accepts a subset
-of GAS, and the guest has no complete libgcc, libstdc++, LTO or plugin
-support. Target freestanding C++ with no exceptions, RTTI or dynamic global
-constructors. The frontend heap grows on demand.
+For the regression project copy [guest.sh](gcc/tests/guest.sh) onto the
+developer disk and run `sh guest.sh`. It writes all project sources to
+a private directory in `/tmp`, compiles C, C++, plain assembly and
+preprocessed assembly, links native executables and runs them. A successful
+run prints two PASS lines. The shell script requires no network access.
+
+Use `gcc -c a.c plain.s macros.S` to make separate COFF objects. Uppercase
+`.S` runs through the preprocessor. Use `-x assembler` or
+`-x assembler-with-cpp` to override suffix detection. Assembly must follow
+the Microsoft x64 calling convention. Pass assembler and linker options
+with `-Wa,` and `-Wl,`. Link C++ projects with `g++`, for example
+`g++ main.cpp helper.cpp plain.o macros.o -o program.exe`. The driver
+also supports `-E`, `-S`, and explicit `-fno-exceptions` or `-fno-rtti`.
+
+The native ABI uses 64-bit long double, 16-bit wchar_t, the single GCC
+4-compatible string ABI and GCC SJLJ unwinding. Exceptions and RTTI are
+enabled by default. Static initialization uses GNU ld's constructor and
+destructor lists. GNU ld produces static EDOS images. Keep TinyCC ELF
+objects and GNU COFF objects in separate builds. LTO, compiler plugins,
+Graphite and Windows imports are unavailable. Library facilities depend
+on the available EDOS musl APIs. This port has not run the complete
+upstream GCC and libstdc++ conformance suites.
 
 ## Licensing
 
@@ -172,4 +206,5 @@ image in-process to static EDOS v1 with a page-aligned RX/RW split and
 `-e`. Windows imports, PE TLS, stripped base relocations and unsupported
 relocation types are rejected. Guest memory limits apply to the linker
 and its temporary image. Guest file timestamp preservation is unavailable.
-The default GCC path still uses TinyCC and supports `.dynll` libraries.
+For C libraries, `gcc -shared` selects the TinyCC path for `.dynll` output.
+Use `-fuse-ld=tcc` explicitly when building its C objects.

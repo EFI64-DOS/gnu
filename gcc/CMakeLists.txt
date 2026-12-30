@@ -11,7 +11,7 @@ set(guest_dir "${CMAKE_CURRENT_SOURCE_DIR}/guest")
 file(GLOB guest_sources CONFIGURE_DEPENDS "${guest_dir}/*.py" "${guest_dir}/*.cc")
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/CC1.EXE" "${CMAKE_BINARY_DIR}/CC1PLUS.EXE"
     COMMAND python3 "${guest_dir}/build.py" "${EFI64DOS_GCC_WORK}" "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/native-cxx"
-    DEPENDS ${guest_sources} guest/port.c build-cross.py ../gnulib/src/posix.c ../gnulib/src/pipes.c
+    DEPENDS ${guest_sources} guest/port.c build-cross.py ../gnulib/src/directory.inc ../gnulib/src/posix.c ../gnulib/src/pipes.c
         "${EFI64DOS_WORKSPACE}/musl-libc/runtime/syscalls.c" efi64dos_musl
     USES_TERMINAL VERBATIM)
 set(gcc_files "${CMAKE_BINARY_DIR}/CC1.EXE" "${CMAKE_BINARY_DIR}/CC1PLUS.EXE")
@@ -22,5 +22,22 @@ foreach(alias IN ITEMS CC CPP G++ C++)
         DEPENDS GCC.EXE VERBATIM)
     list(APPEND gcc_files "${dest}")
 endforeach()
-add_custom_target(gcc-guest DEPENDS GCC.EXE ${gcc_files} tcc-guest)
+set(runtime_dir "${CMAKE_CURRENT_BINARY_DIR}/runtime")
+set(runtime_libs "${runtime_dir}/stage/usr/lib64/libgcc.a" "${runtime_dir}/stage/usr/lib64/libstdc++.a")
+add_custom_command(OUTPUT ${runtime_libs}
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/runtime/build.py"
+        "${EFI64DOS_GCC_WORK}" "${CMAKE_BINARY_DIR}" "${runtime_dir}"
+    DEPENDS runtime/build.py runtime/features.h runtime/ctors.c runtime/directory.c ../gnulib/src/directory.inc "${CMAKE_BINARY_DIR}/CC1PLUS.EXE" efi64dos_musl
+    USES_TERMINAL VERBATIM)
+set_property(TARGET GCC.EXE PROPERTY RUNTIME_ARCHIVES "${runtime_libs}")
+add_custom_target(gcc-guest DEPENDS ${runtime_libs} GCC.EXE ${gcc_files} tcc-guest)
 set_property(TARGET gcc-guest PROPERTY EDOS_FILES "${gcc_files}")
+
+# Standalone staging tree for an existing installation. Never install guest
+# programs into a host SDK during an ordinary cmake --install.
+install(FILES "$<TARGET_FILE:GCC.EXE>" ${gcc_files} DESTINATION bin
+        COMPONENT guest-gcc EXCLUDE_FROM_ALL)
+install(DIRECTORY "${runtime_dir}/stage/" DESTINATION .
+        COMPONENT guest-gcc EXCLUDE_FROM_ALL)
+install(FILES "$<TARGET_FILE:efi64dos_musl>" DESTINATION usr/lib64
+        COMPONENT guest-gcc EXCLUDE_FROM_ALL)

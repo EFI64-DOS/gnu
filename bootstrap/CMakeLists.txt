@@ -1,0 +1,1 @@
+prepare_source(bootstrap gnulib-modules/bootstrap a42785aaa63db8a824292f87bc1a3f8863942601 build-aux/funclib.sh)

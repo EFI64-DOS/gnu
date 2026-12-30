@@ -66,3 +66,7 @@ static char *edos_doc[] = { "Run an EFI64-DOS system command.", (char *)0 };
 
 replace('redir.c','fd = redir_open (redirectee_word, redirect->flags, 0666, ri);',
         'extern mode_t edos_create_mode(void);\n      fd = redir_open (redirectee_word, redirect->flags, edos_create_mode(), ri);')
+# A second descriptor sees only committed EFS data. Large here-documents
+# use a temporary file instead of a pipe (e.g. Autoconf's config.status).
+replace('redir.c', 'r = heredoc_write (fd, document, document_len);',
+        'r = heredoc_write (fd, document, document_len);\n  if (!r && fsync(fd) < 0) r = errno;')

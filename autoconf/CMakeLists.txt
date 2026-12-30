@@ -1,0 +1,1 @@
+prepare_source(autoconf autotools-mirror/autoconf 826c28af80f163acb79f6fc1dd941da4451c9622 bin/autoconf.in)

@@ -122,7 +122,7 @@ static void add(const char *path,int recursive) {
         resolve(path,resolved);
         if (!strcasecmp(resolved,destination)) return;
     }
-    if (lstat(path,&st)) io_error(path);
+    if ((tar && tar->dereference ? stat(path,&st) : lstat(path,&st))) io_error(path);
     if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)) fail("unsupported file type");
     Member m={.mode=st.st_mode,.size=S_ISDIR(st.st_mode) ? 0 : st.st_size};
     strcpy(m.path,path);

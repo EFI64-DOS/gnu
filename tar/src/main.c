@@ -12,7 +12,7 @@ static void help(void) {
          "  -z, --gzip         gzip compression (automatic on read)\n"
          "  -a, --auto-compress  select compression by suffix\n"
          "  -O, --to-stdout    extract regular files to standard output\n"
-         "  --format=gnu|ustar   --exclude=PATTERN   --strip-components=N");
+         "  -h, --dereference    --format=gnu|ustar   --exclude=PATTERN   --strip-components=N");
 }
 
 static _Noreturn void invalid(const char *arg) {
@@ -22,7 +22,7 @@ static _Noreturn void invalid(const char *arg) {
 
 static const struct { const char *name; char key; } options[]={
     {"create",'c'},{"list",'t'},{"extract",'x'},{"get",'x'},{"gzip",'z'},
-    {"gunzip",'z'},{"auto-compress",'a'},{"verbose",'v'},{"to-stdout",'O'},
+    {"gunzip",'z'},{"auto-compress",'a'},{"dereference",'h'},{"verbose",'v'},{"to-stdout",'O'},
     {"file",'f'},{"directory",'C'},{"format",'H'},{"exclude",1},{"strip-components",2}
 };
 
@@ -71,6 +71,7 @@ int main(int argc,char **argv) {
             else if (c=='c') o.create=1;
             else if (c=='x') o.extract=1;
             else if (c=='t') list=1;
+            else if (c=='h') o.dereference=1;
             else if (c=='v') o.verbose=1;
             else if (c=='z') o.gzip=1;
             else if (c=='a') o.automatic=1;

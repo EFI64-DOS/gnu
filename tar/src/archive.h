@@ -8,7 +8,7 @@ typedef struct {
 
 typedef struct {
     const char *file,*directory,*exclude;
-    int create,extract,verbose,gzip,automatic,ustar,to_stdout,strip;
+    int create,extract,verbose,gzip,automatic,ustar,to_stdout,strip,dereference;
 } TarOptions;
 
 int tar_run(const TarOptions *options,char **paths);

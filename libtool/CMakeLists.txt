@@ -1,0 +1,1 @@
+prepare_source(libtool autotools-mirror/libtool 181de9efcf38425a4d04561134615343dc893fcb build-aux/ltmain.in)

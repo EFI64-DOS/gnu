@@ -13,6 +13,8 @@ cmake --build cmake-build-debug --target gnu_bash gnu_commands installer-iso -j4
 
 | Directory | Installed programs or role |
 | --- | --- |
+| make | GNU Make in /bin/make.exe, available as a Setup download |
+| m4, autoconf, automake, libtool, bootstrap | [Optional native Autotools developer disk](AUTOTOOLS.md) |
 | bash | /bin/sh.exe and /bin/bash.exe |
 | coreutils | [Selected commands](coreutils/commands.txt), including [GNU ls](coreutils/README.md#gnu-ls), and a chmod frontend using Gnulib's mode parser |
 | gnulib | I/O, path and mode modules plus compatibility code shared by the ports |
@@ -112,7 +114,7 @@ constructors. The frontend heap grows on demand.
 See [LICENSE](LICENSE) for original port contributions. The SDK toolchain
 file and host edos-gcc driver are MIT licensed. The guest driver uses
 the project's dual GPL terms. Upstream code, generated source and
-derived material retain their own notices. Bash, Coreutils, grep, sed, Awk,
+derived material retain their own notices. GNU Make, Bash, Coreutils, grep, sed, Awk,
 nano and Wget use GPL-3.0-or-later for the combined programs. See upstream
 COPYING files and the individual Gnulib and Awk support files.
 The optional guest CC1 and CC1PLUS include GPLv3-or-later GCC code, arithmetic

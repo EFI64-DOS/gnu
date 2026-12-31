@@ -4,8 +4,8 @@ import sys,os,re,subprocess as sp,concurrent.futures as futures,shlex
 for key in ("CPATH","CPLUS_INCLUDE_PATH","C_INCLUDE_PATH"):os.environ.pop(key,None)
 work,build,out=map(lambda s:Path(s).absolute(),sys.argv[1:4])
 sdk=build/'musl-libc/edos'
-if not (work/'gcc-build/gcc/cc1plus').exists():
-    sp.run([sys.executable,Path(__file__).parent.parent/'build-cross.py',work],check=True)
+if not (work/'gcc-build/gcc/cc1plus').exists() or sys.argv[4:] or (work/'gcc-build/.edos-options').exists():
+    sp.run([sys.executable,Path(__file__).parent.parent/'build-cross.py',work,*sys.argv[4:]],check=True)
 
 out.mkdir(parents=True,exist_ok=True)
 here=Path(__file__).resolve().parent

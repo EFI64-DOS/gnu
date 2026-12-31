@@ -18,7 +18,9 @@
 #define ARRAY_VARS 1
 #define DPAREN_ARITHMETIC 1
 #define EXTENDED_GLOB 1
+#ifndef EXTGLOB_DEFAULT
 #define EXTGLOB_DEFAULT 0
+#endif
 #define COND_COMMAND 1
 #define COND_REGEXP 1
 #define COPROCESS_SUPPORT 1
@@ -26,7 +28,9 @@
 #define NO_MULTIBYTE_SUPPORT 1
 #define CASEMOD_ATTRS 1
 #define CASEMOD_EXPANSIONS 1
+#ifndef GLOBASCII_DEFAULT
 #define GLOBASCII_DEFAULT 1
+#endif
 #define BASH_SOURCE_FULLPATH_DEFAULT 0
 #include "config-top.h"
 #define restrict __restrict__

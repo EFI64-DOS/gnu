@@ -31,7 +31,10 @@ string(REPLACE "  i = decode_switches (argc, argv);"
     tail "${tail}")
 file(GENERATE OUTPUT "${out}/ls.c" CONTENT "${head}#include \"port.h\"\n${tail}")
 add_executable(gnu_ls "${out}/ls.c" "${out}/dircolors.h" "${src}/ls-ls.c" port.c
-    ../../gnulib/src/posix.c ../../../tinycc/src/setjmp.S)
+    ../../gnulib/src/posix.c)
+if(NOT CONFIG_LINK_STATIC)
+    target_sources(gnu_ls PRIVATE ../../../tinycc/src/setjmp.S)
+endif()
 foreach(lib filemode filevercmp mpsort human hash next-prime obstack exitfail quotearg argmatch xstrtoumax mbswidth nstrftime)
     target_sources(gnu_ls PRIVATE "${gl}/${lib}.c")
 endforeach()

@@ -10,7 +10,7 @@ add_dependencies(GCC.EXE host-tcc)
 set(guest_dir "${CMAKE_CURRENT_SOURCE_DIR}/guest")
 file(GLOB guest_sources CONFIGURE_DEPENDS "${guest_dir}/*.py" "${guest_dir}/*.cc")
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/CC1.EXE" "${CMAKE_BINARY_DIR}/CC1PLUS.EXE"
-    COMMAND python3 "${guest_dir}/build.py" "${EFI64DOS_GCC_WORK}" "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/native-cxx"
+    COMMAND python3 "${guest_dir}/build.py" "${EFI64DOS_GCC_WORK}" "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/native-cxx" ${GCC_ARGS}
     DEPENDS ${guest_sources} guest/port.c build-cross.py ../gnulib/src/directory.inc ../gnulib/src/posix.c ../gnulib/src/pipes.c
         "${EFI64DOS_WORKSPACE}/musl-libc/runtime/syscalls.c" efi64dos_musl
     USES_TERMINAL VERBATIM)

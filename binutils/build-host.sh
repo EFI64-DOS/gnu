@@ -8,12 +8,14 @@ cd "$1"
 unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH
 export MAKEINFO=true
 if [ ! -e src ]; then ln -s "$src/upstream" src; fi
-if [ ! -f Makefile ]; then
+shift
+if [ ! -f Makefile ] || [ "$(cat .edos-options 2>/dev/null || true)" != "$*" ]; then
   CFLAGS="-O2 -g0" "$PWD/src/configure" --target=x86_64-w64-mingw32 \
     --disable-gdb --disable-gdbserver --disable-sim --disable-gprof --disable-gprofng \
     --disable-gold --disable-nls --disable-werror --disable-plugins --disable-lto \
     --disable-shared --disable-libctf --disable-multilib --without-zstd --without-debuginfod \
-    --enable-static --enable-deterministic-archives --prefix="$PWD/tools"
+    --enable-static --enable-deterministic-archives --prefix="$PWD/tools" "$@"
+  printf '%s\n' "$*" >.edos-options
 fi
 make -j8 MAKEINFO=true all-gas all-ld all-binutils
 python3 "$src/prepare.py"

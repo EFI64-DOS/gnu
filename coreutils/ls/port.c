@@ -30,10 +30,12 @@ void emit_size_note(void) {
 void emit_ancillary_info(const char *name) {
     printf("GNU %s documentation <https://www.gnu.org/software/coreutils/>\n",name);
 }
+#ifdef EDOS_ENTRY_ONLY
 _Noreturn void __assert_fail(const char *expr,const char *file,int line,const char *fn) {
     fprintf(stderr,"%s:%d: %s: %s\n",file,line,fn,expr);
     abort();
 }
+#endif
 _Noreturn void xalloc_die(void) { error(0,ENOMEM,"allocation failed"); exit(exit_failure); }
 void *xmalloc(size_t n) {
     void *p=malloc(n?n:1);

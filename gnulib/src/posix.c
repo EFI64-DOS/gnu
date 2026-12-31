@@ -34,10 +34,15 @@ int access(const char *path,int mode) {
 static struct termios tty={.c_lflag=ICANON|ECHO|ISIG,.c_cc={[VINTR]=3,[VEOF]=4,[VSUSP]=26,[VERASE]=8}};
 int tcgetattr(int fd,struct termios *t) {
     if(!isatty(fd)) {errno=ENOTTY;return -1;}
+    if (ioctl(fd,TCGETS,t)==0) return 0;
+    if (errno!=ENOTTY) return -1;
     *t=tty;return 0;
 }
 int tcsetattr(int fd,int how,const struct termios *t) {
     if(!isatty(fd)) {errno=ENOTTY;return -1;}
+    if ((unsigned)how>2) {errno=EINVAL;return -1;}
+    if (ioctl(fd,TCSETS+how,t)==0) return 0;
+    if (errno!=ENOTTY) return -1;
     if(edos_tty_raw(!(t->c_lflag&ICANON))<0)return -1;
     tty=*t;return 0;
 }

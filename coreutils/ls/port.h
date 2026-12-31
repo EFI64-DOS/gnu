@@ -60,7 +60,11 @@
 #define ATTRIBUTE_PURE _GL_ATTRIBUTE_PURE
 #define affirm(e) assert(e)
 #define assure(e) assert(e)
+#if defined(__clang__)
 #define assume(e) __builtin_assume(e)
+#else
+#define assume(e) do { if (!(e)) __builtin_unreachable(); } while (0)
+#endif
 #define unreachable() __builtin_unreachable()
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define MAX(a,b) ((a)>(b)?(a):(b))

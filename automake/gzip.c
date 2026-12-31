@@ -6,9 +6,6 @@
 #include <unistd.h>
 #include <zlib.h>
 
-void *zcalloc(void *opaque, unsigned count, unsigned size) { return calloc(count, size); }
-void zcfree(void *opaque, void *p) { free(p); }
-
 static int filter(FILE *input, int decode, int level)
 {
     unsigned char in[16384], out[16384];
@@ -45,7 +42,10 @@ static int filter(FILE *input, int decode, int level)
 
 int main(int argc, char **argv)
 {
-    int c, decode = 0, level = Z_DEFAULT_COMPRESSION;
+#ifndef GZIP_LEVEL
+#define GZIP_LEVEL Z_DEFAULT_COMPRESSION
+#endif
+    int c, decode = 0, level = GZIP_LEVEL;
     if (argc == 2 && !strcmp(argv[1], "--version")) {
         printf("EFI64-DOS gzip filter (zlib %s)\n", zlibVersion());
         return 0;
@@ -59,6 +59,9 @@ int main(int argc, char **argv)
         else if (c >= '1' && c <= '9') level = c - '0';
         else if (c != 'c' && c != 'n') return 2;
     }
+#ifdef DISABLE_GZIP_DECOMPRESS
+    if (decode) { fputs("gzip: decompression disabled at build time\n",stderr); return 2; }
+#endif
     do {
         const char *name = optind < argc ? argv[optind] : "-";
         FILE *in = strcmp(name, "-") ? fopen(name, "rb") : stdin;

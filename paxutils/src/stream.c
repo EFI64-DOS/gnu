@@ -126,9 +126,3 @@ void stream_close(void) {
     if (paxbuf_close(buffer)) fail("cannot close archive");
     paxbuf_destroy(&buffer);
 }
-
-// The shared zlib object build omits the platform allocation hooks.
-void *zcalloc(void *opaque,unsigned count,unsigned size) {
-    return malloc((size_t)count*size);
-}
-void zcfree(void *opaque,void *p) { free(p); }

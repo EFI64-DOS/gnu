@@ -305,6 +305,18 @@ int archive_main(const char *name,int argc,char **argv) {
     if (cpio && list) extracting=0;
     if (pax && !creating && !extracting) list=1;
     if (creating+extracting+list!=1) usage();
+#ifdef DISABLE_CPIO_EXTRACT
+    if (cpio && extracting) fail("extract disabled at build time");
+#endif
+#ifdef DISABLE_PAX_EXTRACT
+    if (pax && extracting) fail("extract disabled at build time");
+#endif
+#ifdef DISABLE_CPIO_CREATE
+    if (cpio && creating) fail("create disabled at build time");
+#endif
+#ifdef DISABLE_PAX_CREATE
+    if (pax && creating) fail("create disabled at build time");
+#endif
 
     if (creating && strcmp(archive,"-")) {
         resolve(archive,destination);

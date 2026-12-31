@@ -82,5 +82,11 @@ int main(int argc,char **argv) {
     if (o.create+o.extract+list!=1 || (o.create && !count) || (o.to_stdout && !o.extract))
         invalid("operation");
     argv[count]=NULL;
+#ifdef DISABLE_TAR_CREATE
+    if (o.create) { fputs("tar: create disabled at build time\n",stderr); return 2; }
+#endif
+#ifdef DISABLE_TAR_EXTRACT
+    if (o.extract) { fputs("tar: extract disabled at build time\n",stderr); return 2; }
+#endif
     return tar_run(&o,argv);
 }

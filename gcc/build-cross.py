@@ -8,6 +8,7 @@ import subprocess as sp
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("workdir", type=Path)
+parser.add_argument("--configure-option", action="append", default=[])
 parser.add_argument("--jobs", type=int, default=4)
 parser.add_argument("--libraries-only", action="store_true")
 args = parser.parse_args()
@@ -71,6 +72,9 @@ if not args.libraries_only:
     src,build=prepare("gcc")
     if (build/"Makefile").exists() and "c++" not in (build/"Makefile").read_text().split("enable-languages=")[-1].split()[0]:
         raise SystemExit("Select a fresh EFI64DOS_GCC_WORK directory for GCC with C++")
+    saved = build / ".edos-options"
+    if (build/"Makefile").exists() and (saved.read_text().splitlines() if saved.exists() else []) != args.configure_option:
+        raise SystemExit("GCC options changed. Select a fresh EFI64DOS_GCC_WORK directory.")
     tools=[]
     for tool in ("as","ld"):
         path=shutil.which(f"{target}-{tool}")
@@ -82,6 +86,7 @@ if not args.libraries_only:
             "--without-headers","--disable-bootstrap","--disable-multilib",
             "--enable-languages=c,c++","--disable-nls","--disable-werror",
             "--disable-lto","--disable-plugin","--disable-libssp",
-            *tools,*(f"--with-{n}={prefix}" for n in ("gmp","mpfr","mpc","isl")))
+            *tools,*(f"--with-{n}={prefix}" for n in ("gmp","mpfr","mpc","isl")), *args.configure_option)
+        saved.write_text("\n".join(args.configure_option))
     run(build,make,f"-j{args.jobs}","all-gcc")
     run(build,make,"install-gcc")

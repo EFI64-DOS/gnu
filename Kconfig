@@ -1,0 +1,60 @@
+menuconfig TEXT
+    bool "GNU awk, grep and sed"
+    default y if !MINIMAL
+if TEXT
+config APP_GAWK
+    bool "gawk"
+    default y
+config APP_GREP
+    bool "grep"
+    default y
+config APP_SED
+    bool "sed"
+    default y
+endif
+
+config ARCHIVES
+    bool "Select archive commands by default"
+    default y if !MINIMAL
+config MAKE
+    bool "GNU Make"
+    default y if !MINIMAL
+menuconfig EFI64DOS_BUILD_BINUTILS
+    bool "GNU binutils"
+if EFI64DOS_BUILD_BINUTILS
+config BINUTILS_OPTIONS
+    string "BINUTILS upstream configure options"
+    help
+      Extra --enable, --disable, --with and --without arguments for the
+      cross build used to prepare the guest target. Use a new work
+      directory when changing the compiler configuration.
+endif
+
+menuconfig EFI64DOS_BUILD_GCC
+    bool "Guest GCC, G++ and runtime libraries"
+    select SDK
+    select EFI64DOS_BUILD_BINUTILS
+    select MAKE
+if EFI64DOS_BUILD_GCC
+config GCC_OPTIONS
+    string "GCC upstream configure options"
+    help
+      Extra --enable, --disable, --with and --without arguments for the
+      cross build used to prepare the guest target. Use a new work
+      directory when changing the compiler configuration.
+endif
+
+config BUILD_AUTOTOOLS
+    bool "Autotools, M4, Libtool and PerlPowerTools"
+    select BUILD_PERL
+    select SDK
+    select PKG_GZIP
+    select PKG_TAR
+    select PKG_CPIO
+    select PKG_PAX
+    select MAKE
+    select TEXT
+    select APP_GAWK
+    select APP_SED
+    select APP_GREP
+    select ARCHIVES

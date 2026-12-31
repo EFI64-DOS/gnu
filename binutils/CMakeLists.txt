@@ -6,7 +6,7 @@ foreach(name AS LD AR RANLIB NM SIZE STRINGS OBJCOPY STRIP OBJDUMP)
     list(APPEND artifacts "${work}/guest/${name}.EXE")
 endforeach()
 add_custom_command(OUTPUT "${work}/host.stamp"
-    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/build-host.sh" "${work}"
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/build-host.sh" "${work}" ${BINUTILS_ARGS}
     COMMAND "${CMAKE_COMMAND}" -E touch "${work}/host.stamp"
     DEPENDS build-host.sh prepare.py edos-output.c "${EFI64DOS_WORKSPACE}/shared/include/edos.h"
     USES_TERMINAL VERBATIM)
